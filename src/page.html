@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#153c38">
-  <meta name="description" content="전국 17개 시도의 초미세먼지 농도, 나쁨 이상 일수, 고령·유소년 인구 비중을 비교하는 공공데이터 대시보드">
+  <meta name="description" content="시도별 초미세먼지 수집 기록과 연평균 농도, 나쁨 이상 일수, 고령·유소년 인구 비중을 비교하는 공공데이터 대시보드">
   <title>전국 대기질과 건강취약성 | HSC-Class01</title>
   <style>
 @@STYLE@@
@@ -22,13 +22,14 @@
   <main class="wrap" id="dashboard">
     <section class="hero" aria-labelledby="title">
       <div>
-        <p class="overline">대한민국 · 17개 시도</p>
+        <p class="overline">대한민국 · 시도별 대기질</p>
         <h1 id="title">전국 대기질과 건강취약성</h1>
         <p class="hero-copy">초미세먼지와 취약 연령대 인구 분포를 시도별로 비교합니다.</p>
       </div>
       <dl class="coverage">
         <div><dt>초미세먼지 연평균</dt><dd id="coverage-air"></dd></div>
         <div><dt>인구 연령 구성</dt><dd id="coverage-age"></dd></div>
+        <div><dt>실시간 수집 (한국 시간)</dt><dd><a href="#live" class="coverage-link">07 · 13 · 17시 ↗</a></dd></div>
       </dl>
     </section>
 
@@ -38,6 +39,7 @@
 
     <nav class="tabs" role="tablist" aria-label="대시보드 화면">
       <button type="button" id="tab-overview" role="tab" aria-selected="true" aria-controls="overview">대기질 현황</button>
+      <button type="button" id="tab-live" role="tab" aria-selected="false" aria-controls="live" tabindex="-1">실시간·수집 기록</button>
       <button type="button" id="tab-trends" role="tab" aria-selected="false" aria-controls="trends" tabindex="-1">장기 추이</button>
       <button type="button" id="tab-health" role="tab" aria-selected="false" aria-controls="health" tabindex="-1">건강취약성</button>
       <button type="button" id="tab-data" role="tab" aria-selected="false" aria-controls="data" tabindex="-1">데이터·출처</button>
@@ -81,6 +83,56 @@
         </section>
       </div>
       <p class="note" id="overview-note"></p>
+    </section>
+
+    <section id="live" role="tabpanel" aria-labelledby="tab-live" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>실시간 대기질과 수집 기록</h2>
+          <p>한국 시간 07:00 · 13:00 · 17:00에 시도별 초미세먼지 시간평균을 수집합니다.</p>
+        </div>
+        <button class="secondary" id="live-refresh" type="button">새로 고침</button>
+      </div>
+      <p id="live-status" class="live-status" role="status">수집 기록을 불러오는 중입니다.</p>
+      <div id="live-results" hidden>
+        <dl class="live-summary" id="live-summary" aria-label="가장 최근 수집"></dl>
+
+        <section class="panel live-panel" aria-labelledby="live-table-heading">
+          <div class="panel-heading">
+            <div><h3 id="live-table-heading">시도별 수집 기록</h3><p id="live-count" aria-live="polite"></p></div>
+            <button class="primary" id="live-download" type="button">현재 표 CSV</button>
+          </div>
+          <div class="controls live-filters">
+            <label class="control">수집 월 <select id="live-month"></select></label>
+            <label class="control">날짜 <select id="live-day"></select></label>
+            <label class="control">수집 회차 <select id="live-slot"></select></label>
+            <label class="control">시도 <select id="live-region"></select></label>
+          </div>
+          <div class="table-wrap panel-scroll" tabindex="0" role="region" aria-label="초미세먼지 수집 기록 표">
+            <table>
+              <thead><tr>
+                <th scope="col">수집 회차</th>
+                <th scope="col">측정시각</th>
+                <th scope="col">실제 수집시각</th>
+                <th scope="col">시도</th>
+                <th scope="col" class="number">PM₂.₅ (㎍/㎥)</th>
+              </tr></thead>
+              <tbody id="live-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel table-panel live-panel" aria-labelledby="live-chart-heading">
+          <div class="panel-heading">
+            <div><h3 id="live-chart-heading">시도별 월간 추이</h3><p id="live-chart-caption"></p></div>
+          </div>
+          <div id="live-chart" class="chart-wrap"></div>
+        </section>
+      </div>
+      <p class="note">시각은 한국 시간입니다. 농도는 수집 회차에 조회한 에어코리아 시도별 잠정 시간평균이며, 자료가 없는 값은 ‘—’로 표시합니다.
+        <a href="https://www.data.go.kr/data/15073855/openapi.do">한국환경공단 자료 출처 ↗</a> ·
+        <a href="https://github.com/HSC-Class01/LJY_AirQuality/tree/main/data/live">월별 패널 CSV ↗</a>
+      </p>
     </section>
 
     <section id="trends" role="tabpanel" aria-labelledby="tab-trends" hidden>

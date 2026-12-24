@@ -127,7 +127,10 @@ def build():
     for marker, source in {
         "@@STYLE@@": (SOURCE / "dashboard.css").read_text(encoding="utf-8"),
         "@@PAYLOAD@@": serialized,
-        "@@SCRIPT@@": (SOURCE / "dashboard.js").read_text(encoding="utf-8"),
+        "@@SCRIPT@@": "\n".join(
+            (SOURCE / name).read_text(encoding="utf-8")
+            for name in ("dashboard.js", "live.js")
+        ) + "\ninit();",
     }.items():
         page = page.replace(marker, source)
     (ROOT / "index.html").write_text(page, encoding="utf-8")

@@ -420,6 +420,7 @@ function bindRegionButtons(element) {
 
 const controllers = {
   overview: renderOverview,
+  live: renderLiveArchive,
   trends: renderTrends,
   health: renderHealth,
   data: renderData,
@@ -501,8 +502,8 @@ function init() {
       showTab(next.getAttribute("aria-controls"), true);
     });
   }
+  initLiveArchive();
   window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
   showTab(location.hash.slice(1));
 }
 
-init();

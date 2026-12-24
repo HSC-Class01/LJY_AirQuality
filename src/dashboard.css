@@ -229,3 +229,23 @@ tbody th { font-weight: 700; }
   .panel { break-inside: avoid; }
   .bar-track, .swatch, .heat-number, .plot-highlight { print-color-adjust: exact; }
 }
+
+.coverage-link { color: #f8fcfa; text-decoration-color: #a4d9cc; }
+.coverage-link:hover { color: #d1f0e7; }
+.live-status { padding: 10px 13px; margin-bottom: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--white); color: var(--muted); font-size: 13px; }
+.live-status:empty { display: none; }
+.live-summary { margin-bottom: 13px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.live-summary > div { padding: 12px 15px; border-radius: 10px; border: 1px solid var(--line); background: var(--white); }
+.live-summary dt { color: var(--muted); font-size: 12px; }
+.live-summary dd { margin-top: 3px; font-size: clamp(15px, 2vw, 20px); font-weight: 740; font-variant-numeric: tabular-nums; }
+.live-filters { margin: 0 0 10px; }
+.live-panel .panel-scroll { max-height: 420px; }
+.live-panel .chart-wrap svg { min-height: 0; }
+.live-mode { margin-left: 6px; color: var(--muted); font-size: 11px; }
+.live-empty-chart { padding: 12px 0; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 670px) {
+  .live-summary { grid-template-columns: 1fr; gap: 6px; }
+  .live-summary > div { padding: 7px 10px; }
+  .live-panel .chart-wrap svg { min-width: 420px; }
+}

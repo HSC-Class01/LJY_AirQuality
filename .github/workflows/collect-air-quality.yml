@@ -1,0 +1,67 @@
+name: Collect AirKorea PM2.5
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+      timezone: Asia/Seoul
+    - cron: '0 13 * * *'
+      timezone: Asia/Seoul
+    - cron: '0 17 * * *'
+      timezone: Asia/Seoul
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/collect-air-quality.yml
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: airkorea-panel-main
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Collect and save the snapshot
+        env:
+          AIRKOREA_SERVICE_KEY: ${{ secrets.AIRKOREA_SERVICE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          AIRKOREA_CRON: ${{ github.event.schedule }}
+        run: |
+          if [[ -z "$AIRKOREA_SERVICE_KEY" ]]; then
+            echo "::notice title=AirKorea collection pending::Add AIRKOREA_SERVICE_KEY to Actions Secrets to start collecting."
+            echo "에어코리아 인증키 등록 후 실시간 수집을 시작합니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          run_created_at=""
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            run_created_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')"
+            [[ -n "$run_created_at" && "$run_created_at" != "null" ]]
+          fi
+
+          python3 scripts/collect_air_quality.py --schedule "$AIRKOREA_CRON" --created-at "$run_created_at"
+          git add -- data/live/
+          if git diff --cached --quiet; then
+            echo "이미 저장된 수집 회차입니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Archive AirKorea PM2.5 snapshot"
+          if ! git push origin HEAD:main; then
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          echo "시도별 시간평균 자료를 월별 패널 CSV에 기록했습니다." >> "$GITHUB_STEP_SUMMARY"
