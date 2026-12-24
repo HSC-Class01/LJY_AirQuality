@@ -20,7 +20,7 @@ ARCHIVE = Path(__file__).resolve().parents[1] / "data" / "live"
 SOURCE = "https://www.data.go.kr/data/15073855/openapi.do"
 ENDPOINT = "https://apis.data.go.kr/B552584/ArpltnStatsSvc/getCtprvnMesureLIst"
 SCHEDULE_HOURS = {"0 7 * * *": 7, "0 13 * * *": 13, "0 17 * * *": 17}
-MAX_MEASUREMENT_LAG = timedelta(hours=3)
+MAX_MEASUREMENT_LAG = timedelta(hours=24)
 FIELDS = (
     "slot_kst", "observed_at_kst", "collected_at_kst", "collection_type",
     "region_key", "region", "pm25_ug_m3",
@@ -125,23 +125,41 @@ def parse_concentration(value):
 
 def sample_for_cutoff(items, cutoff):
     readings = {}
+    timestamps = []
+    codes = set()
+    kinds = set()
     for item in items:
         if not isinstance(item, dict):
             continue
-        if item.get("itemCode") not in (None, "PM25", "PM2.5"):
-            continue
-        if item.get("dataGubun") not in (None, "HOUR", "시간평균"):
+        code = re.sub(r"[\s.\-]", "", str(item.get("itemCode") or "").upper())
+        kind = re.sub(r"\s", "", str(item.get("dataGubun") or "").upper())
+        if re.fullmatch(r"[A-Z0-9가-힣]{1,16}", code):
+            codes.add(code)
+        if re.fullmatch(r"[A-Z0-9가-힣]{1,16}", kind):
+            kinds.add(kind)
+        raw_stamp = item.get("dataTime")
+        if not isinstance(raw_stamp, str) or not re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", raw_stamp.strip()):
             continue
         try:
-            stamp = as_kst(item.get("dataTime"))
+            stamp = as_kst(raw_stamp)
         except ValueError:
+            continue
+        timestamps.append(stamp)
+        if code not in ("", "PM25"):
+            continue
+        if kind not in ("", "HOUR", "HOURLY", "시간", "시간평균", "시간평균값", "1시간", "1시간평균"):
             continue
         if cutoff - MAX_MEASUREMENT_LAG <= stamp <= cutoff:
             if stamp in readings and readings[stamp] != item:
                 raise CollectionError("같은 측정시각에 서로 다른 시도별 값이 반환됐습니다.")
             readings[stamp] = item
     if not readings:
-        raise CollectionError("수집 기준시각 이전 3시간 안에 조회 가능한 측정값이 없습니다.")
+        response_range = f"{min(timestamps):%Y-%m-%d %H:%M}~{max(timestamps):%Y-%m-%d %H:%M}" if timestamps else "시각을 읽을 수 없음"
+        raise CollectionError(
+            f"수집 기준시각 {cutoff:%Y-%m-%d %H:%M} 이전 24시간에 초미세먼지 시간평균이 없습니다. "
+            f"API {len(items)}건 · 시각 범위 {response_range} KST · "
+            f"항목 {', '.join(sorted(codes)) or '없음'} · 자료 구분 {', '.join(sorted(kinds)) or '없음'}"
+        )
     observed = max(readings)
     item = readings[observed]
     values = [

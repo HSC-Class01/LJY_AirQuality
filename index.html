@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#153c38">
   <meta name="description" content="시도별 초미세먼지 수집 기록과 연평균 농도, 나쁨 이상 일수, 고령·유소년 인구 비중을 비교하는 공공데이터 대시보드">
-  <title>전국 대기질과 건강취약성 | HSC-Class01</title>
+  <title>대기질과 건강취약성 | HSC-Class01</title>
   <style>
 :root {
   color-scheme: light;
@@ -66,7 +66,13 @@ h4 { font-size: 15px; }
   color: #f8fcfa;
 }
 .overline { margin-bottom: 9px; color: #b1e2d3; font-size: 13px; font-weight: 700; letter-spacing: .035em; }
-.hero h1 { font-size: clamp(30px, 4.6vw, 58px); font-weight: 750; letter-spacing: -.055em; line-height: 1.16; }
+.hero > div { min-width: 0; container-type: inline-size; }
+.hero h1 {
+  font-size: clamp(22px, 4.6vw, 58px);
+  font-size: min(9.8cqi, clamp(22px, 4.6vw, 58px));
+  font-weight: 750; letter-spacing: -.055em; line-height: 1.16;
+  white-space: nowrap;
+}
 .hero-copy { margin-top: 13px; color: #e0efeb; font-size: clamp(14px, 1.6vw, 17px); }
 .coverage { display: flex; flex-wrap: wrap; gap: 16px 24px; border-left: 1px solid #669185; padding-left: 23px; }
 .coverage dt { color: #c6e5dc; font-size: 12px; }
@@ -274,7 +280,7 @@ tbody th { font-weight: 700; }
     <section class="hero" aria-labelledby="title">
       <div>
         <p class="overline">대한민국 · 시도별 대기질</p>
-        <h1 id="title">전국 대기질과 건강취약성</h1>
+        <h1 id="title">대기질과 건강취약성</h1>
         <p class="hero-copy">초미세먼지와 취약 연령대 인구 분포를 시도별로 비교합니다.</p>
       </div>
       <dl class="coverage">

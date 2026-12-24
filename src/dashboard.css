@@ -57,7 +57,13 @@ h4 { font-size: 15px; }
   color: #f8fcfa;
 }
 .overline { margin-bottom: 9px; color: #b1e2d3; font-size: 13px; font-weight: 700; letter-spacing: .035em; }
-.hero h1 { font-size: clamp(30px, 4.6vw, 58px); font-weight: 750; letter-spacing: -.055em; line-height: 1.16; }
+.hero > div { min-width: 0; container-type: inline-size; }
+.hero h1 {
+  font-size: clamp(22px, 4.6vw, 58px);
+  font-size: min(9.8cqi, clamp(22px, 4.6vw, 58px));
+  font-weight: 750; letter-spacing: -.055em; line-height: 1.16;
+  white-space: nowrap;
+}
 .hero-copy { margin-top: 13px; color: #e0efeb; font-size: clamp(14px, 1.6vw, 17px); }
 .coverage { display: flex; flex-wrap: wrap; gap: 16px 24px; border-left: 1px solid #669185; padding-left: 23px; }
 .coverage dt { color: #c6e5dc; font-size: 12px; }
