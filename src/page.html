@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153c38">
+  <meta name="description" content="전국 17개 시도의 초미세먼지 농도, 나쁨 이상 일수, 고령·유소년 인구 비중을 비교하는 공공데이터 대시보드">
+  <title>전국 대기질과 건강취약성 | HSC-Class01</title>
+  <style>
+@@STYLE@@
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#dashboard">대시보드 본문으로 이동</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="wordmark"><strong>HSC-Class01</strong><span>공공데이터</span></div>
+      <a class="external" href="https://github.com/HSC-Class01/LJY_AirQuality">GitHub 저장소 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="wrap" id="dashboard">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <p class="overline">대한민국 · 17개 시도</p>
+        <h1 id="title">전국 대기질과 건강취약성</h1>
+        <p class="hero-copy">초미세먼지와 취약 연령대 인구 분포를 시도별로 비교합니다.</p>
+      </div>
+      <dl class="coverage">
+        <div><dt>초미세먼지 연평균</dt><dd id="coverage-air"></dd></div>
+        <div><dt>인구 연령 구성</dt><dd id="coverage-age"></dd></div>
+      </dl>
+    </section>
+
+    <noscript>
+      <p class="notice">지도를 보려면 JavaScript를 켜 주세요. 수치는 <a href="https://github.com/HSC-Class01/LJY_AirQuality/blob/main/data/regional_panel.csv">시도별 통합 CSV</a>에서 확인할 수 있습니다.</p>
+    </noscript>
+
+    <nav class="tabs" role="tablist" aria-label="대시보드 화면">
+      <button type="button" id="tab-overview" role="tab" aria-selected="true" aria-controls="overview">대기질 현황</button>
+      <button type="button" id="tab-trends" role="tab" aria-selected="false" aria-controls="trends" tabindex="-1">장기 추이</button>
+      <button type="button" id="tab-health" role="tab" aria-selected="false" aria-controls="health" tabindex="-1">건강취약성</button>
+      <button type="button" id="tab-data" role="tab" aria-selected="false" aria-controls="data" tabindex="-1">데이터·출처</button>
+    </nav>
+
+    <section id="overview" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="section-heading">
+        <div>
+          <h2>시도별 대기질</h2>
+          <p>지도와 순위에서 시도를 선택하면 같은 지역의 값을 확인할 수 있습니다.</p>
+        </div>
+        <label class="control">대기질 기준연도 <select id="overview-year"></select></label>
+      </div>
+      <div class="stats" id="overview-stats" aria-live="polite"></div>
+
+      <div class="pair overview-pair">
+        <section class="panel" aria-labelledby="map-heading">
+          <div class="panel-heading">
+            <div>
+              <h3 id="map-heading">전국 대기질 지도</h3>
+              <p id="map-caption"></p>
+            </div>
+            <label class="control"><span class="sr-only">지도 지표</span>
+              <select id="map-metric">
+                <option value="pm25_ug_m3">PM₂.₅ 연평균</option>
+                <option value="pm25_bad_days">나쁨 이상 일수</option>
+              </select>
+            </label>
+          </div>
+          <div id="province-map" class="map-stage"></div>
+          <div id="map-legend" class="legend" aria-label="지도 범례"></div>
+          <p class="map-footnote">지도 경계 2023년 7월 배포본 · 시도 단위</p>
+        </section>
+
+        <section class="panel ranking" aria-labelledby="rank-heading">
+          <div class="panel-heading">
+            <div><h3 id="rank-heading">시도별 순위</h3><p id="rank-caption"></p></div>
+          </div>
+          <div id="ranking-bars" class="ranking-bars"></div>
+          <div id="map-detail" class="selection" aria-live="polite"></div>
+        </section>
+      </div>
+      <p class="note" id="overview-note"></p>
+    </section>
+
+    <section id="trends" role="tabpanel" aria-labelledby="tab-trends" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>연도별 초미세먼지 추이</h2>
+          <p>시도 두 곳을 선택해 전국 인구가중 평균과 비교할 수 있습니다.</p>
+        </div>
+        <div class="controls">
+          <label class="control">비교 시도 1 <select id="trend-first"></select></label>
+          <label class="control">비교 시도 2 <select id="trend-second"></select></label>
+        </div>
+      </div>
+      <section class="panel" aria-labelledby="trend-heading">
+        <div class="panel-heading"><div><h3 id="trend-heading">초미세먼지 연평균</h3><p>단위 ㎍/㎥ · 점선은 현행 국내 연평균 기준 15㎍/㎥</p></div></div>
+        <div id="trend-legend" class="legend"></div>
+        <div id="trend-chart" class="chart-wrap"></div>
+        <div id="trend-summary" class="trend-summary"></div>
+      </section>
+      <section class="panel table-panel" aria-labelledby="heat-heading">
+        <div class="panel-heading"><div><h3 id="heat-heading">전국 및 시도별 연평균 농도</h3><p>단위 ㎍/㎥ · 짙은 색은 농도가 높은 구간입니다.</p></div></div>
+        <div id="heat-table" class="table-wrap" tabindex="0" role="region" aria-label="연도별 초미세먼지 표"></div>
+      </section>
+      <p class="note">2015년 세종은 지표누리 공표값이 없어 빈칸으로 표시합니다. 전국 수치는 시도별 연평균에 인구 가중치를 적용한 공표값입니다.</p>
+    </section>
+
+    <section id="health" role="tabpanel" aria-labelledby="tab-health" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>대기질과 취약 연령대 인구</h2>
+          <p>같은 해의 초미세먼지와 고령 또는 유소년 인구 비중을 비교합니다.</p>
+        </div>
+        <div class="controls">
+          <label class="control">비교 기준연도 <select id="health-year"></select></label>
+          <label class="control">연령대
+            <select id="health-age">
+              <option value="age_65_plus_pct">65세 이상</option>
+              <option value="age_0_14_pct">0~14세</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="pair health-pair">
+        <section class="panel" aria-labelledby="scatter-heading">
+          <div class="panel-heading">
+            <div><h3 id="scatter-heading">농도와 연령대 비중</h3><p>점 하나는 시도 한 곳입니다. 점을 선택하면 해당 시도의 값이 표시됩니다.</p></div>
+          </div>
+          <div id="scatter-chart" class="chart-wrap"></div>
+          <div id="scatter-legend" class="legend"></div>
+          <div id="health-detail" class="selection" aria-live="polite"></div>
+        </section>
+        <aside class="panel candidates" aria-labelledby="candidate-heading">
+          <div class="panel-heading"><div><h3 id="candidate-heading">두 지표가 모두 높은 시도</h3><p id="health-rule"></p></div></div>
+          <div id="candidate-list" class="candidate-list"></div>
+        </aside>
+      </div>
+      <section class="panel table-panel" aria-labelledby="health-table-heading">
+        <div class="panel-heading"><div><h3 id="health-table-heading">시도별 대기질과 연령 구성</h3><p id="health-table-caption"></p></div></div>
+        <div id="health-table" class="table-wrap" tabindex="0" role="region" aria-label="시도별 건강취약성 비교표"></div>
+      </section>
+      <p class="note">취약 연령대는 인구 구성으로 살펴본 지표입니다. 산점도는 시도 단위의 비교이며, 질병 발생률이나 개인별 노출을 분석 범위에 포함하지 않습니다.</p>
+    </section>
+
+    <section id="data" role="tabpanel" aria-labelledby="tab-data" hidden>
+      <div class="section-heading">
+        <div><h2>데이터와 출처</h2><p>공표 통계와 시도·연도 기준으로 결합한 분석 자료를 내려받을 수 있습니다.</p></div>
+        <button class="primary" type="button" data-download="regional_panel.csv">전체 통합 CSV</button>
+      </div>
+
+      <section class="panel data-panel" aria-labelledby="data-heading">
+        <div class="panel-heading data-heading">
+          <div><h3 id="data-heading">시도·연도별 패널</h3><p id="table-count" aria-live="polite"></p></div>
+          <div class="controls">
+            <label class="control">연도 <select id="data-year"></select></label>
+            <label class="control">시도 검색 <input id="data-region" type="search" placeholder="예: 충북"></label>
+            <button class="secondary" id="download-filtered" type="button">현재 표 CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap panel-scroll" tabindex="0" role="region" aria-label="시도 및 연도별 데이터">
+          <table id="panel-table">
+            <thead><tr>
+              <th scope="col"><button type="button" data-sort="year">연도</button></th>
+              <th scope="col"><button type="button" data-sort="region">시도</button></th>
+              <th scope="col" class="number"><button type="button" data-sort="pm25_ug_m3">PM₂.₅ 연평균<br>(㎍/㎥)</button></th>
+              <th scope="col" class="number"><button type="button" data-sort="pm25_bad_days">나쁨 이상<br>(일)</button></th>
+              <th scope="col" class="number"><button type="button" data-sort="age_65_plus_pct">65세 이상<br>(%)</button></th>
+              <th scope="col" class="number"><button type="button" data-sort="age_0_14_pct">0~14세<br>(%)</button></th>
+              <th scope="col" class="number"><button type="button" data-sort="age_65_plus_thousand">65세 이상<br>(천 명)</button></th>
+              <th scope="col" class="number"><button type="button" data-sort="age_0_14_thousand">0~14세<br>(천 명)</button></th>
+            </tr></thead>
+            <tbody id="panel-body"></tbody>
+          </table>
+        </div>
+        <p class="note">자료가 없는 항목은 ‘—’로 표시되며 CSV에서는 빈칸으로 저장됩니다.</p>
+      </section>
+
+      <section class="panel source-panel" aria-labelledby="source-heading">
+        <div class="panel-heading"><div><h3 id="source-heading">출처와 지표 정의</h3></div></div>
+        <div class="source-list">
+          <article>
+            <h4>PM₂.₅ 연평균 농도</h4>
+            <p>국립환경과학원 「대기환경연보」를 인용한 지표누리 시도별 공표값입니다. 전국은 공식 인구가중 평균입니다.</p>
+            <div><a href="https://www.index.go.kr/unity/potal/eNara/sub/showStblGams3.do?freq=Y&amp;idx_cd=8058&amp;period=N&amp;stts_cd=805804">원문 통계표 ↗</a><button type="button" data-download="annual_pm25.csv">CSV</button></div>
+          </article>
+          <article>
+            <h4>PM₂.₅ 나쁨 이상 일수</h4>
+            <p>2024년 시도별 일평균이 나쁨 이상(36㎍/㎥ 이상)인 날의 공표 일수입니다.</p>
+            <div><a href="https://mods.go.kr/boardDownload.es?bid=246&amp;list_no=443849&amp;seq=5#page=46">국민 삶의 질 2025 보고서 ↗</a><button type="button" data-download="pm25_bad_days.csv">CSV</button></div>
+          </article>
+          <article>
+            <h4>연령대별 인구</h4>
+            <p>국가데이터처 인구주택총조사 등록센서스의 각 연도 11월 1일 기준 인구입니다. 공표된 비율과 천 명 단위 인구를 사용했습니다.</p>
+            <div><a href="https://mods.go.kr/boardDownload.es?bid=203&amp;list_no=437767&amp;seq=3">2024 인구주택총조사 표 9 ↗</a><button type="button" data-download="census_age.csv">CSV</button></div>
+          </article>
+          <article>
+            <h4>환경기준과 지도</h4>
+            <p>현행 PM₂.₅ 연평균 기준선은 15㎍/㎥입니다. 과거 연도에도 비교선으로 적용했습니다. 지도는 2023년 7월 국가공간정보포털 시도 경계를 단순화했습니다.</p>
+            <div><a href="https://www.law.go.kr/LSW/flDownload.do?bylClsCd=110201&amp;flSeq=159250987">대기환경기준 ↗</a><a href="https://github.com/KnellBalm/kr-admin-geojson">경계 자료 ↗</a></div>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+  <footer class="wrap footer">
+    <span>HSC-Class01 공공데이터</span>
+    <a href="https://github.com/HSC-Class01/LJY_AirQuality/tree/main/data">저장소 데이터 ↗</a>
+  </footer>
+
+  <script id="dataset" type="application/json">@@PAYLOAD@@</script>
+  <script>
+@@SCRIPT@@
+  </script>
+</body>
+</html>
