@@ -20,7 +20,7 @@ ARCHIVE = Path(__file__).resolve().parents[1] / "data" / "live"
 SOURCE = "https://www.data.go.kr/data/15073855/openapi.do"
 ENDPOINT = "https://apis.data.go.kr/B552584/ArpltnStatsSvc/getCtprvnMesureLIst"
 SCHEDULE_HOURS = {"0 7 * * *": 7, "0 13 * * *": 13, "0 17 * * *": 17}
-MAX_MEASUREMENT_LAG = timedelta(hours=24)
+MAX_MEASUREMENT_LAG = timedelta(hours=3)
 FIELDS = (
     "slot_kst", "observed_at_kst", "collected_at_kst", "collection_type",
     "region_key", "region", "pm25_ug_m3",
@@ -147,7 +147,8 @@ def sample_for_cutoff(items, cutoff):
         timestamps.append(stamp)
         if code not in ("", "PM25"):
             continue
-        if kind not in ("", "HOUR", "HOURLY", "시간", "시간평균", "시간평균값", "1시간", "1시간평균"):
+        # The live HOUR endpoint returns the numeric category 1.
+        if kind not in ("", "1", "HOUR", "HOURLY", "시간", "시간평균", "시간평균값", "1시간", "1시간평균"):
             continue
         if cutoff - MAX_MEASUREMENT_LAG <= stamp <= cutoff:
             if stamp in readings and readings[stamp] != item:
@@ -156,7 +157,7 @@ def sample_for_cutoff(items, cutoff):
     if not readings:
         response_range = f"{min(timestamps):%Y-%m-%d %H:%M}~{max(timestamps):%Y-%m-%d %H:%M}" if timestamps else "시각을 읽을 수 없음"
         raise CollectionError(
-            f"수집 기준시각 {cutoff:%Y-%m-%d %H:%M} 이전 24시간에 초미세먼지 시간평균이 없습니다. "
+            f"수집 기준시각 {cutoff:%Y-%m-%d %H:%M} 이전 {MAX_MEASUREMENT_LAG.total_seconds() / 3600:g}시간에 초미세먼지 시간평균이 없습니다. "
             f"API {len(items)}건 · 시각 범위 {response_range} KST · "
             f"항목 {', '.join(sorted(codes)) or '없음'} · 자료 구분 {', '.join(sorted(kinds)) or '없음'}"
         )
