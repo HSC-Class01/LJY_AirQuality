@@ -2,12 +2,14 @@ name: Collect AirKorea PM2.5
 
 on:
   schedule:
-    - cron: '0 7 * * *'
-      timezone: Asia/Seoul
-    - cron: '0 13 * * *'
-      timezone: Asia/Seoul
-    - cron: '0 17 * * *'
-      timezone: Asia/Seoul
+    # UTC 22:00 (previous day), 04:00, 08:00 = KST 07:00, 13:00, 17:00.
+    - cron: '0 22 * * *'
+    - cron: '0 4 * * *'
+    - cron: '0 8 * * *'
+    # Retry a missed slot away from the start-of-hour load.
+    - cron: '12 22 * * *'
+    - cron: '12 4 * * *'
+    - cron: '12 8 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -46,16 +48,19 @@ jobs:
             exit 0
           fi
 
-          run_created_at=""
+          args=()
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             run_created_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')"
             [[ -n "$run_created_at" && "$run_created_at" != "null" ]]
+            args=(--schedule "$AIRKOREA_CRON" --created-at "$run_created_at")
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            args=(--recover-only)
           fi
 
-          python3 scripts/collect_air_quality.py --schedule "$AIRKOREA_CRON" --created-at "$run_created_at"
+          python3 scripts/collect_air_quality.py "${args[@]}"
           git add -- data/live/
           if git diff --cached --quiet; then
-            echo "이미 저장된 수집 회차입니다." >> "$GITHUB_STEP_SUMMARY"
+            echo "추가된 수집 기록이 없습니다." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           git config user.name 'github-actions[bot]'

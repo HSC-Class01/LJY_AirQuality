@@ -19,7 +19,15 @@ KST = ZoneInfo("Asia/Seoul")
 ARCHIVE = Path(__file__).resolve().parents[1] / "data" / "live"
 SOURCE = "https://www.data.go.kr/data/15073855/openapi.do"
 ENDPOINT = "https://apis.data.go.kr/B552584/ArpltnStatsSvc/getCtprvnMesureLIst"
-SCHEDULE_HOURS = {"0 7 * * *": 7, "0 13 * * *": 13, "0 17 * * *": 17}
+REGULAR_HOURS = (7, 13, 17)
+FIRST_REGULAR_SLOT = datetime(2026, 12, 25, 7, tzinfo=KST)
+RECOVERY_LOOKBACK = timedelta(hours=24)
+# The workflow uses UTC at :00 and makes one retry at :12 for the same KST slot.
+SCHEDULE_HOURS = {
+    f"{minute} {(hour - 9) % 24} * * *": hour
+    for minute in (0, 12)
+    for hour in REGULAR_HOURS
+}
 MAX_MEASUREMENT_LAG = timedelta(hours=3)
 FIELDS = (
     "slot_kst", "observed_at_kst", "collected_at_kst", "collection_type",
@@ -36,6 +44,10 @@ REGIONS = {
 
 class CollectionError(Exception):
     """An error that can be reported without including any request credentials."""
+
+
+class ObservationUnavailable(CollectionError):
+    """The source did not publish an eligible observation for this slot."""
 
 
 def as_kst(value):
@@ -123,7 +135,7 @@ def parse_concentration(value):
     return format(amount, "f")
 
 
-def sample_for_cutoff(items, cutoff):
+def sample_for_cutoff(items, cutoff, *, max_lag=MAX_MEASUREMENT_LAG):
     readings = {}
     timestamps = []
     codes = set()
@@ -150,14 +162,14 @@ def sample_for_cutoff(items, cutoff):
         # The live HOUR endpoint returns the numeric category 1.
         if kind not in ("", "1", "HOUR", "HOURLY", "시간", "시간평균", "시간평균값", "1시간", "1시간평균"):
             continue
-        if cutoff - MAX_MEASUREMENT_LAG <= stamp <= cutoff:
+        if cutoff - max_lag <= stamp <= cutoff:
             if stamp in readings and readings[stamp] != item:
                 raise CollectionError("같은 측정시각에 서로 다른 시도별 값이 반환됐습니다.")
             readings[stamp] = item
     if not readings:
         response_range = f"{min(timestamps):%Y-%m-%d %H:%M}~{max(timestamps):%Y-%m-%d %H:%M}" if timestamps else "시각을 읽을 수 없음"
-        raise CollectionError(
-            f"수집 기준시각 {cutoff:%Y-%m-%d %H:%M} 이전 {MAX_MEASUREMENT_LAG.total_seconds() / 3600:g}시간에 초미세먼지 시간평균이 없습니다. "
+        raise ObservationUnavailable(
+            f"수집 기준시각 {cutoff:%Y-%m-%d %H:%M}의 조회 범위에서 초미세먼지 시간평균이 없습니다. "
             f"API {len(items)}건 · 시각 범위 {response_range} KST · "
             f"항목 {', '.join(sorted(codes)) or '없음'} · 자료 구분 {', '.join(sorted(kinds)) or '없음'}"
         )
@@ -214,46 +226,95 @@ def write_manifest(directory):
     temporary.replace(directory / "manifest.json")
 
 
-def archive(*, schedule, run_created_at):
+def recent_regular_slots(now):
+    first = max(FIRST_REGULAR_SLOT, now - RECOVERY_LOOKBACK)
+    for day in (now.date() - timedelta(days=1), now.date()):
+        for hour in REGULAR_HOURS:
+            slot = datetime(day.year, day.month, day.day, hour, tzinfo=KST)
+            if first <= slot <= now:
+                yield slot
+
+
+def archive(*, schedule, run_created_at, recover_only=False):
     key = os.environ.get("AIRKOREA_SERVICE_KEY", "").strip()
     if not key:
-        raise CollectionError("AIRKOREA_SERVICE_KEY이 설정되지 않았습니다.")
+        raise CollectionError("에어코리아 인증키가 설정되지 않았습니다.")
     now = datetime.now(KST)
-    slot = get_slot(schedule, run_created_at, now)
-    kind = "scheduled" if schedule else "manual"
-    slot_text = slot.isoformat(timespec="seconds")
-    path = ARCHIVE / f"{slot:%Y-%m}.csv"
-    rows = existing_rows(path)
-    if any(row["slot_kst"] == slot_text and row["collection_type"] == kind for row in rows):
-        print(f"{slot_text}에 저장한 {kind} 기록이 있습니다.")
+    rows_by_month = {}
+
+    def rows_for(slot):
+        month = ARCHIVE / f"{slot:%Y-%m}.csv"
+        if month not in rows_by_month:
+            rows_by_month[month] = existing_rows(month)
+        return month, rows_by_month[month]
+
+    def recorded(slot, kind):
+        _, rows = rows_for(slot)
+        stamp = slot.isoformat(timespec="seconds")
+        return any(row["slot_kst"] == stamp and row["collection_type"] == kind for row in rows)
+
+    targets = []
+    primary_slot = None
+    if not recover_only:
+        primary_slot = get_slot(schedule, run_created_at, now)
+        kind = "scheduled" if schedule else "manual"
+        if not recorded(primary_slot, kind):
+            targets.append((primary_slot, kind, False))
+
+    for slot in recent_regular_slots(now):
+        if (not schedule or slot != primary_slot) and not recorded(slot, "scheduled"):
+            targets.append((slot, "scheduled", True))
+    if not targets:
+        print("추가할 수집 회차가 없습니다.")
         return
 
-    observed, values = sample_for_cutoff(request_items(key), slot if schedule else now)
-    collected_at = datetime.now(KST).isoformat(timespec="seconds")
-    for key, region, concentration in values:
-        rows.append({
-            "slot_kst": slot_text,
-            "observed_at_kst": observed.isoformat(timespec="seconds"),
-            "collected_at_kst": collected_at,
-            "collection_type": kind,
-            "region_key": key,
-            "region": region,
-            "pm25_ug_m3": concentration,
-        })
-    rows.sort(key=lambda row: (row["slot_kst"], row["collection_type"], row["region_key"]))
-    ARCHIVE.mkdir(parents=True, exist_ok=True)
-    write_month(path, rows)
-    write_manifest(ARCHIVE)
-    print(f"{slot_text} 회차 · {observed:%Y-%m-%d %H:%M} KST 관측 · {len(values)}개 지역")
+    items = request_items(key)
+    captured_at = datetime.now(KST).isoformat(timespec="seconds")
+    changed = set()
+    for slot, kind, recovering in targets:
+        cutoff = now if kind == "manual" else slot
+        max_lag = timedelta() if recovering else MAX_MEASUREMENT_LAG
+        try:
+            observed, values = sample_for_cutoff(items, cutoff, max_lag=max_lag)
+        except ObservationUnavailable:
+            if not recovering:
+                raise
+            print(f"{slot:%Y-%m-%d %H:%M} KST 보완 대상의 정시 관측값이 없습니다.")
+            continue
+
+        month, rows = rows_for(slot)
+        stamp = slot.isoformat(timespec="seconds")
+        for region_key, region, concentration in values:
+            rows.append({
+                "slot_kst": stamp,
+                "observed_at_kst": observed.isoformat(timespec="seconds"),
+                "collected_at_kst": captured_at,
+                "collection_type": kind,
+                "region_key": region_key,
+                "region": region,
+                "pm25_ug_m3": concentration,
+            })
+        changed.add(month)
+        note = " (누락 회차 보완)" if recovering else ""
+        print(f"{stamp} 회차 · {observed:%Y-%m-%d %H:%M} KST 관측 · {len(values)}개 지역{note}")
+
+    if changed:
+        ARCHIVE.mkdir(parents=True, exist_ok=True)
+        for month in sorted(changed):
+            rows = rows_by_month[month]
+            rows.sort(key=lambda row: (row["slot_kst"], row["collection_type"], row["region_key"]))
+            write_month(month, rows)
+        write_manifest(ARCHIVE)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schedule", default="")
     parser.add_argument("--created-at", default="")
+    parser.add_argument("--recover-only", action="store_true")
     args = parser.parse_args()
     try:
-        archive(schedule=args.schedule, run_created_at=args.created_at)
+        archive(schedule=args.schedule, run_created_at=args.created_at, recover_only=args.recover_only)
     except CollectionError as error:
         parser.exit(1, str(error) + "\n")
 

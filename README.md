@@ -32,7 +32,7 @@
 
 ## 실시간 수집
 
-[Collect AirKorea PM2.5](https://github.com/HSC-Class01/LJY_AirQuality/actions/workflows/collect-air-quality.yml)는 한국 시간으로 매일 07:00, 13:00, 17:00에 [한국환경공단 에어코리아 대기오염통계 API](https://www.data.go.kr/data/15073855/openapi.do)의 시도별 초미세먼지 시간평균을 확인합니다. 정기 실행은 GitHub Actions 대기열에 따라 시작이 조금 늦어질 수 있습니다.
+[Collect AirKorea PM2.5](https://github.com/HSC-Class01/LJY_AirQuality/actions/workflows/collect-air-quality.yml)는 한국 시간으로 매일 07:00, 13:00, 17:00에 [한국환경공단 에어코리아 대기오염통계 API](https://www.data.go.kr/data/15073855/openapi.do)의 시도별 초미세먼지 시간평균을 확인합니다. 정기 실행이 지연되거나 실패하면 12분 뒤 같은 회차를 다시 확인합니다. API에 해당 시각의 관측값이 남아 있으면 최근 24시간의 누락 회차도 보완합니다.
 
 1. 공공데이터포털에서 해당 API의 **활용신청**을 완료하고 일반 인증키를 발급받습니다.
 2. [GitHub Actions Secrets](https://github.com/HSC-Class01/LJY_AirQuality/settings/secrets/actions)에서 **New repository secret**을 선택해 `AIRKOREA_SERVICE_KEY`라는 이름으로 저장합니다.
