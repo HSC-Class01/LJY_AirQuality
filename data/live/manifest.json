@@ -1,5 +1,11 @@
 {
   "schema_version": 1,
   "source": "https://www.data.go.kr/data/15073855/openapi.do",
-  "months": []
+  "months": [
+    {
+      "month": "2026-12",
+      "rows": 17,
+      "last_slot_kst": "2026-12-25T10:53:00+09:00"
+    }
+  ]
 }
